@@ -1,0 +1,20 @@
+{
+  "bind": "0.0.0.0",
+  "tcp_port": 5000,
+  "http_bind": "127.0.0.1",
+  "http_port": 8080,
+  "heartbeat_interval": 2.0,
+  "stale_after": 6.0,
+  "missing_after": 10.0,
+  "client_offline_after": 8.0,
+  "hello_timeout": 5.0,
+  "watch_interval": 0.5,
+  "pairing_ttl": 600,
+  "require_audio_ready": true,
+  "roster": [
+    {"room": "Empfang", "role": "empfang", "required": true},
+    {"room": "Behandlung 1", "role": "arbeitsplatz", "required": true},
+    {"room": "Behandlung 2", "role": "arbeitsplatz", "required": true},
+    {"room": "Labor", "role": "arbeitsplatz", "required": true}
+  ]
+}

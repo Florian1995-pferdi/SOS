@@ -1,0 +1,23 @@
+[Unit]
+Description=PraxisNotruf Alarmdienst
+After=network.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=praxisnotruf
+Group=praxisnotruf
+WorkingDirectory=/opt/praxisnotruf
+Environment=PYTHONPATH=/opt/praxisnotruf
+ExecStart=/usr/bin/python3 -m praxisnotruf serve --config /etc/praxisnotruf/config.json --data-dir /var/lib/praxisnotruf
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/praxisnotruf
+ReadOnlyPaths=/etc/praxisnotruf
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
