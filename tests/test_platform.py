@@ -195,8 +195,13 @@ class InstallScriptTests(unittest.TestCase):
         )
         self.assertEqual(client.returncode, 0, client.stderr + client.stdout)
         self.assertTrue((prefix / "usr" / "local" / "bin" / "praxisnotruf-client").exists())
-        desktop = list((prefix).rglob("praxisnotruf-client.desktop"))
-        self.assertTrue(desktop)
+        autostart = list((prefix).rglob("praxisnotruf-client.desktop"))
+        self.assertTrue(autostart)
+        shortcut = list((prefix).rglob("PraxisNotruf.desktop"))
+        self.assertTrue(shortcut)
+        text = shortcut[0].read_text(encoding="utf-8")
+        self.assertIn("Name=PraxisNotruf", text)
+        self.assertIn("praxisnotruf-client", text)
 
     def test_windows_launchers_exist_and_name_local_folder(self):
         start = (ROOT / "deploy" / "windows" / "Start-Server.cmd").read_text(encoding="utf-8")
@@ -206,8 +211,24 @@ class InstallScriptTests(unittest.TestCase):
         self.assertIn("goto loop", start)
         self.assertIn("Install-Server.cmd".split(".")[0], "Install-Server")
         self.assertIn("ProgramData", install)
-        self.assertIn("praxisnotruf.client", client)
-        self.assertTrue((ROOT / "INSTALLATION.md").read_text(encoding="utf-8").count("DHCP-Reservierung") >= 1)
+        self.assertIn("Desktop", client)
+        self.assertIn("PraxisNotruf.lnk", client)
+        self.assertIn("PraxisNotruf-Client.exe", client)
+        self.assertNotIn("python.org", client)
+        self.assertIn("PraxisNotruf-Server.exe", install)
+        guide = (ROOT / "INSTALLATION.md").read_text(encoding="utf-8")
+        self.assertTrue(guide.count("DHCP-Reservierung") >= 1)
+        self.assertIn("F1+F10", guide)
+        self.assertIn("Desktop", guide)
+        self.assertIn("kein", guide.lower())
+        self.assertIn('if os.name != "nt":', (ROOT / "praxisnotruf" / "store.py").read_text(encoding="utf-8"))
+        server_exe = ROOT / "release" / "PraxisNotruf-Windows" / "Server" / "PraxisNotruf-Server" / "PraxisNotruf-Server.exe"
+        client_exe = ROOT / "release" / "PraxisNotruf-Windows" / "Client" / "PraxisNotruf-Client" / "PraxisNotruf-Client.exe"
+        self.assertTrue(server_exe.is_file(), server_exe)
+        self.assertTrue(client_exe.is_file(), client_exe)
+        self.assertEqual(server_exe.read_bytes()[:2], b"MZ")
+        self.assertEqual(client_exe.read_bytes()[:2], b"MZ")
+        self.assertTrue((client_exe.parent / "_internal" / "tk86t.dll").is_file())
 
 
 def _tls_pair(fx: ServiceFixture, room: str) -> dict:

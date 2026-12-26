@@ -194,6 +194,10 @@ def cmd_restore(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv and getattr(sys, "frozen", False):
+        argv = ["serve"]
     parser = build_parser()
     args = parser.parse_args(argv)
     return int(args.func(args) or 0)

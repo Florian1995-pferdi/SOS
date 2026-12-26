@@ -8,9 +8,10 @@ Die kurze Installationsanleitung für Pi und Windows steht in [INSTALLATION.md](
 
 ## Voraussetzungen
 
-- Python 3.12, nur Standardbibliothek. Fehlt `openssl`, erzeugt der Dienst das Zertifikat selbst.
+- Entwicklung: Python 3.12, nur Standardbibliothek. Fehlt `openssl`, erzeugt der Dienst das Zertifikat selbst.
 - Server: Raspberry Pi oder Windows. Pi-Daten unter `/var/lib/praxisnotruf`, Windows-Daten unter `C:\ProgramData\PraxisNotruf\Server`
-- Client: Windows 10/11 mit Tkinter, oder Raspberry Pi / Linux mit `python3-tk` und einem Abspielprogramm wie `aplay`
+- Windows im Betrieb: Ordner `release/PraxisNotruf-Windows` mit `PraxisNotruf-Server.exe` und `PraxisNotruf-Client.exe`. Dort ist keine eigene Python-Installation nötig.
+- Client auf dem Raspberry Pi: `python3-tk` und ein Abspielprogramm wie `aplay`
 
 ## Dienst lokal starten
 
@@ -83,6 +84,8 @@ Die Sicherung enthält Zustand, Konfiguration und Sollbestand. Tokens liegen dar
 
 ## Windows-Client
 
+Im Betrieb den Ordner `release/PraxisNotruf-Windows` kopieren und `Install-Client.cmd` starten. Eine eigene Python-Installation ist dafür nicht nötig. Zur Entwicklung:
+
 ```bash
 py -3.12 -m praxisnotruf.client
 ```
@@ -93,7 +96,7 @@ py -3.12 -m praxisnotruf.client
 4. Nach sichtbarer Alarmlage und gestartetem Ton sendet der Client `delivered`. Die Anzeige lautet `gesehen n/m`.
 5. Bestätigen lässt den Alarm aktiv und pausiert den eigenen Ton 120 Sekunden, Restzeit sichtbar. `TON PAUSE` pausiert 5 Minuten.
 6. Quittieren darf der Ursprung. Der Empfang darf quittieren, wenn der Ursprung fehlt.
-7. Hotkey `F1+F10`. Zuerst Windows-Registrierung von F10, F1 wird zusätzlich geprüft; Polling bleibt Rückfallebene.
+7. Alarmtasten standardmäßig `F1+F10`, in den Einstellungen änderbar. Die aktuelle Kombination steht auf der Konsole. Die Tasten wirken auch bei minimiertem oder im Hintergrund liegendem Fenster.
 8. Es läuft nur eine Client-Instanz. Die zweite Instanz wird abgelehnt. Beenden ist bei aktivem Alarm gesperrt. Das Fensterkreuz minimiert.
 
 Die Bereitschaftskonsole bleibt kompakt. Die Alarmlage öffnet immer als Vollbild, zeigt den Raum als größtes Element, darunter Laufzeit, Bestätigung und `gesehen n/m`, mit großen Tasten `BESTÄTIGEN`, `TON PAUSE` und `QUITTIEREN`. Das Vollbild bleibt bis zur Quittierung. Ein neuer Alarm holt die Alarmlage wieder ins Vollbild, auch wenn die Konsole minimiert war.

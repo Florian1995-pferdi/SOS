@@ -1,0 +1,18 @@
+PraxisNotruf fuer Windows
+
+Dieser Ordner laeuft ohne eigene Python-Installation.
+Python, Tkinter und die benoetigten Dateien liegen in den EXE-Ordnern.
+
+Server, einmal auf dem Server-PC:
+  Install-Server.cmd mit Rechtsklick als Administrator starten.
+
+Client, einmal auf jedem Arbeitsplatz:
+  Install-Client.cmd doppelklicken.
+  Danach liegt die Verknuepfung PraxisNotruf auf dem Desktop.
+  Der Autostart nach der Windows-Anmeldung bleibt bestehen.
+
+Alarmtasten: Standard F1+F10. Die Kombination steht unten auf der Konsole
+und laesst sich in den Einstellungen aendern. Sie wirkt auch, wenn das
+Fenster minimiert oder im Hintergrund ist.
+
+Kein geprueftes medizinisches Alarmgeraet. Ersatzalarmweg bleibt Pflicht.

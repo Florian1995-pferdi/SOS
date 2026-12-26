@@ -28,22 +28,29 @@ Der Dienst startet beim Einschalten und nach einem Absturz neu. Aktive Alarme bl
 
 ## Windows-PC als Server
 
-1. Den Ordner PraxisNotruf auf den PC kopieren, zum Beispiel nach `C:\PraxisNotruf`.
-2. `deploy\windows\Install-Server.cmd` mit Rechtsklick **Als Administrator ausführen**.
+Auf dem Windows-PC ist **kein** extra Python nötig. Verwendet wird der Ordner `PraxisNotruf-Windows`. Darin liegen die Programme `PraxisNotruf-Server.exe` und `PraxisNotruf-Client.exe`. Python und alles, was das Programm braucht, stecken in diesen Ordnern.
+
+1. Den Ordner `release/PraxisNotruf-Windows` aus dem Projekt auf den PC kopieren, zum Beispiel nach `C:\PraxisNotruf-Windows`. Den ganzen Ordner kopieren, nicht nur die EXE-Datei.
+2. `Install-Server.cmd` mit Rechtsklick **Als Administrator ausführen**.
 3. In `C:\ProgramData\PraxisNotruf\Server\config.json` die Raumnamen eintragen.
 4. Falls der Server schon läuft, das Serverfenster schließen. `Start-Server.cmd` startet ihn neu.
 5. Im Browser öffnen: `http://FESTE-IP:8080/`
 6. Passwort liegt in `C:\ProgramData\PraxisNotruf\Server\data\display_password.txt`, wenn in der Konfiguration keines steht.
 
-Daten und Konfiguration liegen zusammen unter `C:\ProgramData\PraxisNotruf\Server`. Fehlt Python, lädt das Installationsskript eine portable Laufzeit. Nach einem Absturz startet das Startskript den Server neu. Nach dem Einschalten startet der Autostart.
+Daten und Konfiguration liegen zusammen unter `C:\ProgramData\PraxisNotruf\Server`. Nach einem Absturz startet das Startskript den Server neu. Nach dem Einschalten startet der Autostart.
+
+Der Ordner muss zusammenbleiben. Die EXE allein reicht nicht, weil die mitgelieferten Dateien daneben liegen.
 
 ## Windows-Client
 
-1. Denselben PraxisNotruf-Ordner auf den Arbeitsplatz kopieren.
-2. `deploy\windows\Install-Client.cmd` doppelklicken.
-3. In den Einstellungen die feste Serveradresse eintragen, den Raum wählen und den Kopplungscode aus der Verwaltung eingeben.
+1. Denselben Ordner `PraxisNotruf-Windows` auf den Arbeitsplatz kopieren. Wieder den ganzen Ordner, nicht nur die EXE.
+2. `Install-Client.cmd` doppelklicken.
+3. Auf dem Desktop erscheint die Verknüpfung **PraxisNotruf**. Darüber den Client später erneut starten.
+4. In den Einstellungen die feste Serveradresse eintragen, den Raum wählen und den Kopplungscode aus der Verwaltung eingeben.
+5. Unten auf der Konsole steht die aktuelle Alarm-Tastenkombination. Standard ist **F1+F10**.
+6. Die Kombination lässt sich in den Einstellungen ändern, zum Beispiel `F1+F10` oder `Strg+F12`. Mindestens zwei Tasten. Speichern übernimmt die neue Kombination sofort.
 
-Der Client startet nach der Windows-Anmeldung. Vor der Anmeldung und bei gesperrtem Bildschirm empfängt er keine Alarme.
+Die Alarmtasten wirken auch, wenn das Clientfenster minimiert oder im Hintergrund ist. Der Autostart nach der Windows-Anmeldung bleibt bestehen. Vor der Anmeldung und bei gesperrtem Bildschirm empfängt der Client keine Alarme.
 
 ## Raspberry Pi als Client
 
@@ -54,8 +61,9 @@ Der Client startet nach der Windows-Anmeldung. Vor der Anmeldung und bei gesperr
 sudo bash deploy/install-pi-client.sh
 ```
 
-3. `praxisnotruf-client` starten oder den Pi neu anmelden.
-4. In den Einstellungen die feste Serveradresse eintragen, Raum wählen, Kopplungscode eingeben.
+3. Auf dem Desktop liegt die Verknüpfung **PraxisNotruf**. Zusätzlich startet der Client nach der Anmeldung von selbst.
+4. Einmal neu anmelden, damit die Alarmtasten auch bei minimiertem Fenster ankommen.
+5. In den Einstellungen die feste Serveradresse eintragen, Raum wählen, Kopplungscode eingeben. Die aktuelle Tastenkombination steht unten auf der Konsole und lässt sich dort ändern. Standard bleibt **F1+F10**.
 
 Der Pi-Client meldet sich am Server an, sendet den Herzschlag, spielt eigene Töne und öffnet die Alarmlage als Vollbild. Er startet nach der Anmeldung am Desktop.
 

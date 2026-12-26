@@ -63,11 +63,13 @@ def save_json(path: Path, data: Any) -> None:
             os.fsync(handle.fileno())
         os.replace(tmp, path)
         restrict_file(path)
-        dir_fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(dir_fd)
-        finally:
-            os.close(dir_fd)
+        # Windows kann einen Ordner nicht so öffnen. Die Datei selbst ist schon geschrieben.
+        if os.name != "nt":
+            dir_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
     finally:
         if tmp.exists():
             tmp.unlink()

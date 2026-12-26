@@ -11,7 +11,7 @@ from tkinter import messagebox, ttk
 from praxisnotruf.audio import TonePlayer
 from praxisnotruf.client_net import ClientNetwork, load_settings, settings_ready
 from praxisnotruf.client_state import ClientMachine
-from praxisnotruf.hotkeys import HotkeyMonitor
+from praxisnotruf.hotkeys import DEFAULT_HOTKEY, HotkeyMonitor, normalize_hotkey, parse_hotkey
 from praxisnotruf.paths import client_home
 from praxisnotruf.store import restrict_file, save_json
 
@@ -48,7 +48,13 @@ class ClientApp:
         self.tones = TonePlayer(self.dir / "tones")
         self.network.audio_ready = self.tones.audio_ready()
         self.network.ui_ready = True
-        self.hotkeys = HotkeyMonitor(self.trigger)
+        self._alarm_hotkey = False
+        try:
+            wanted = normalize_hotkey(self.cfg.get("hotkey") or DEFAULT_HOTKEY)
+        except ValueError:
+            wanted = DEFAULT_HOTKEY
+        self.cfg["hotkey"] = wanted
+        self.hotkeys = HotkeyMonitor(self._mark_hotkey, wanted)
         self.alarm_win: tk.Toplevel | None = None
         self.selected_alarm: str | None = None
         self.silence_until = 0.0
@@ -102,10 +108,14 @@ class ClientApp:
         self.status = tk.Label(body, text="", bg=BG, fg=MUTED, font=("Inter", 12), wraplength=440, justify="left")
         foot = tk.Frame(self.root, bg=BG)
         foot.pack(fill="x", padx=14, pady=(4, 10))
-        tk.Label(foot, text="Hotkey F1+F10", bg=BG, fg=MUTED, font=("JetBrains Mono", 11)).pack(side="left")
+        self.hotkey_label = tk.Label(foot, text="Hotkey F1+F10", bg=BG, fg=MUTED, font=("JetBrains Mono", 11))
+        self.hotkey_label.pack(side="left")
         self.conn = tk.Label(foot, text="Verbindung —", bg=BG, fg=MUTED, font=("JetBrains Mono", 11))
         self.conn.pack(side="right")
         tk.Button(foot, text="Einstellungen", command=self.settings, bg=PANEL, fg=TEXT, relief="flat").pack(side="right", padx=8)
+
+    def _mark_hotkey(self) -> None:
+        self._alarm_hotkey = True
 
     def trigger(self) -> None:
         if self.machine.active and any(a.get("source_id") == self.machine.client_id for a in self.machine.active.values()):
@@ -134,13 +144,17 @@ class ClientApp:
         win = tk.Toplevel(self.root)
         win.title("Einrichtung")
         win.configure(bg=PANEL)
-        win.geometry("420x500")
+        win.geometry("420x560")
         fields = {}
         for label, key in (("Server", "server_host"), ("TCP-Port", "server_port"), ("HTTP-Port", "http_port"), ("Raum", "room"), ("Kopplungscode", "pairing_code")):
             tk.Label(win, text=label, bg=PANEL, fg=TEXT).pack(anchor="w", padx=16, pady=(10, 0))
             var = tk.StringVar(value=str(self.cfg.get(key) or ""))
             tk.Entry(win, textvariable=var, bg=BG, fg=TEXT, insertbackground=TEXT).pack(fill="x", padx=16)
             fields[key] = var
+        tk.Label(win, text="Alarm-Tasten", bg=PANEL, fg=TEXT).pack(anchor="w", padx=16, pady=(10, 0))
+        hotkey_var = tk.StringVar(value=str(self.cfg.get("hotkey") or DEFAULT_HOTKEY))
+        tk.Entry(win, textvariable=hotkey_var, bg=BG, fg=TEXT, insertbackground=TEXT).pack(fill="x", padx=16)
+        tk.Label(win, text="Beispiel: F1+F10 oder Strg+F12", bg=PANEL, fg=MUTED).pack(anchor="w", padx=16)
         tls_var = tk.BooleanVar(value=bool(self.cfg.get("tls", True)))
         tk.Checkbutton(
             win, text="TLS", variable=tls_var, bg=PANEL, fg=TEXT, selectcolor=BG,
@@ -169,7 +183,15 @@ class ClientApp:
             cfg["http_port"] = int(fields["http_port"].get().strip() or 8080)
             cfg["room"] = fields["room"].get().strip()
             cfg["pairing_code"] = fields["pairing_code"].get().strip()
+            try:
+                cfg["hotkey"] = normalize_hotkey(hotkey_var.get())
+                parse_hotkey(cfg["hotkey"])
+            except ValueError as exc:
+                messagebox.showerror("Alarm-Tasten", str(exc), parent=win)
+                return
             cfg["tls"] = bool(tls_var.get())
+            self.hotkeys.set_combo(cfg["hotkey"])
+            self.hotkey_label.config(text="Hotkey " + cfg["hotkey"])
             save_json(self.settings_path, cfg)
             restrict_file(self.settings_path)
             self.cfg = cfg
@@ -414,6 +436,7 @@ class ClientApp:
                 self.status.pack(anchor="w", pady=(8, 0))
         else:
             self.status.pack_forget()
+        self.hotkey_label.config(text="Hotkey " + (self.hotkeys.combo or DEFAULT_HOTKEY))
         self.conn.config(text="Verbindung STABIL" if machine.connected else "Verbindung WEG")
         self.root.update_idletasks()
         height = max(340, self.root.winfo_reqheight())
@@ -438,6 +461,9 @@ class ClientApp:
                         for alarm_id in fresh:
                             self.network.delivered(alarm_id)
                     self.last_alarm_ids = ids
+            if self._alarm_hotkey:
+                self._alarm_hotkey = False
+                self.trigger()
             if new_alarms:
                 self.show_alarm(force_front=True)
                 self.tones.play("alarm", loop=True)
@@ -455,7 +481,6 @@ class ClientApp:
                     self.tones.play("fault")
                     self.last_fault_tone = time.monotonic()
             self.prev_system = self.machine.system_state
-            self.hotkeys.poll()
             self.render_console()
         finally:
             self.root.after(80, self.tick)

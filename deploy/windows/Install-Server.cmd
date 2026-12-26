@@ -1,42 +1,34 @@
 @echo off
 setlocal EnableExtensions
-cd /d "%~dp0..\.."
-set "ROOT=%CD%"
+set "HERE=%~dp0"
 set "HOME=%ProgramData%\PraxisNotruf\Server"
-echo PraxisNotruf Windows-Server wird eingerichtet.
-echo Ordner: %HOME%
-
-if not exist "%HOME%" mkdir "%HOME%"
-if not exist "%HOME%\data" mkdir "%HOME%\data"
-if not exist "%HOME%\config.json" copy /Y "%ROOT%\deploy\config.example.json" "%HOME%\config.json" >nul
-
-set "PYOK="
-if exist "%ROOT%\runtime\python.exe" set "PYOK=1"
-where py >nul 2>nul && set "PYOK=1"
-if not defined PYOK (
-  echo Python fehlt. Lade die portable Laufzeit...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-    "$ErrorActionPreference='Stop';" ^
-    "$zip=Join-Path $env:TEMP 'praxisnotruf-python.zip';" ^
-    "Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip' -OutFile $zip;" ^
-    "New-Item -ItemType Directory -Force -Path '%ROOT%\runtime' | Out-Null;" ^
-    "Expand-Archive -Force -Path $zip -DestinationPath '%ROOT%\runtime';" ^
-    "$pth=Get-ChildItem '%ROOT%\runtime\python*._pth' | Select-Object -First 1;" ^
-    "if ($pth) { Add-Content $pth.FullName '..' }"
-  if not exist "%ROOT%\runtime\python.exe" (
-    echo Die Laufzeit konnte nicht geladen werden. Internetverbindung pruefen oder Python 3.12 installieren.
-    exit /b 1
-  )
+set "SERVER_EXE="
+if exist "%HERE%Server\PraxisNotruf-Server\PraxisNotruf-Server.exe" set "SERVER_EXE=%HERE%Server\PraxisNotruf-Server\PraxisNotruf-Server.exe"
+if not defined SERVER_EXE if exist "%HERE%..\..\release\PraxisNotruf-Windows\Server\PraxisNotruf-Server\PraxisNotruf-Server.exe" set "SERVER_EXE=%HERE%..\..\release\PraxisNotruf-Windows\Server\PraxisNotruf-Server\PraxisNotruf-Server.exe"
+if not defined SERVER_EXE (
+  echo Das Windows-Paket fehlt. Python muss nicht installiert werden.
+  echo Bitte den Ordner PraxisNotruf-Windows verwenden und dort Install-Server.cmd als Administrator starten.
+  exit /b 1
 )
 
-schtasks /Create /F /TN "PraxisNotruf-Server" /SC ONSTART /RL HIGHEST /TR "\"%ROOT%\deploy\windows\Start-Server.cmd\"" >nul
+echo PraxisNotruf Windows-Server wird eingerichtet.
+echo Ordner: %HOME%
+if not exist "%HOME%" mkdir "%HOME%"
+if not exist "%HOME%\data" mkdir "%HOME%\data"
+if not exist "%HOME%\config.json" if exist "%HERE%config.example.json" copy /Y "%HERE%config.example.json" "%HOME%\config.json" >nul
+
+set "START=%HERE%Start-Server.cmd"
+if not exist "%START%" set "START=%SERVER_EXE%"
+
+schtasks /Create /F /TN "PraxisNotruf-Server" /SC ONSTART /RL HIGHEST /TR "\"%START%\"" >nul
 if errorlevel 1 (
   echo Autostart fuer alle Benutzer braucht Administratorrechte.
   echo Lege Autostart fuer den aktuellen Benutzer an.
-  copy /Y "%ROOT%\deploy\windows\Start-Server.cmd" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\PraxisNotruf-Server.cmd" >nul
+  > "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\PraxisNotruf-Server.cmd" echo @echo off
+  >> "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\PraxisNotruf-Server.cmd" echo call "%START%"
 )
 
-start "PraxisNotruf-Server" "%ROOT%\deploy\windows\Start-Server.cmd"
+start "PraxisNotruf-Server" "%START%"
 echo.
 echo Server gestartet.
 echo Lageanzeige: http://DIE-FESTE-IP-DIESES-PC:8080/

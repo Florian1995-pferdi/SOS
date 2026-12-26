@@ -29,6 +29,7 @@ def default_settings() -> dict[str, Any]:
         "role": "",
         "tls": True,
         "server_fingerprint": "",
+        "hotkey": "F1+F10",
     }
 
 

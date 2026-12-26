@@ -1,11 +1,10 @@
 @echo off
-setlocal
-set "ROOT=%~dp0..\.."
-set "PYTHONPATH=%ROOT%"
-cd /d "%ROOT%"
-where py >nul 2>nul
-if errorlevel 1 (
-  echo Python 3 mit Tkinter fehlt. Zuerst Install-Client.cmd ausfuehren.
+setlocal EnableExtensions
+set "HERE=%~dp0"
+set "CLIENT_EXE="
+if exist "%HERE%Client\PraxisNotruf-Client\PraxisNotruf-Client.exe" set "CLIENT_EXE=%HERE%Client\PraxisNotruf-Client\PraxisNotruf-Client.exe"
+if not defined CLIENT_EXE (
+  echo PraxisNotruf-Client.exe fehlt.
   exit /b 1
 )
-py -3 -m praxisnotruf.client
+start "" "%CLIENT_EXE%"
