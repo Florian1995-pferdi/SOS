@@ -18,10 +18,11 @@ from praxisnotruf.protocol import (
     WATCH_INTERVAL,
     ROLES,
 )
+from praxisnotruf.paths import default_config_path, default_data_dir
 from praxisnotruf.store import load_json, restrict_file
 
-DEFAULT_CONFIG_PATH = Path("/etc/praxisnotruf/config.json")
-DEFAULT_DATA_DIR = Path("/var/lib/praxisnotruf")
+DEFAULT_CONFIG_PATH = default_config_path()
+DEFAULT_DATA_DIR = default_data_dir()
 
 EXAMPLE_CONFIG: dict[str, Any] = {
     "bind": "0.0.0.0",

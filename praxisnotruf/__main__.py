@@ -14,12 +14,11 @@ from pathlib import Path
 
 from praxisnotruf.backup import backup_state, restore_state
 from praxisnotruf.config import (
-    DEFAULT_CONFIG_PATH,
-    DEFAULT_DATA_DIR,
     ConfigError,
     load_config,
     write_example_config,
 )
+from praxisnotruf.paths import default_config_path, default_data_dir
 from praxisnotruf.server import Runtime
 from praxisnotruf.service import StorageError
 
@@ -36,11 +35,14 @@ def setup_logging(data_dir: Path) -> None:
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
-    config_path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
-    data_dir = Path(args.data_dir) if args.data_dir else DEFAULT_DATA_DIR
+    config_path = Path(args.config) if args.config else default_config_path()
+    data_dir = Path(args.data_dir) if args.data_dir else default_data_dir()
     if not config_path.exists():
-        print(f"Start abgelehnt: Konfiguration fehlt: {config_path}", file=sys.stderr)
-        return 2
+        if args.config:
+            print(f"Start abgelehnt: Konfiguration fehlt: {config_path}", file=sys.stderr)
+            return 2
+        write_example_config(config_path)
+        print(f"Beispielkonfiguration angelegt: {config_path}", flush=True)
     try:
         overrides = {
             "bind": args.bind,
@@ -66,8 +68,11 @@ def cmd_serve(args: argparse.Namespace) -> int:
     def _stop(_signum, _frame):
         runtime._stop.set()
 
-    signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
+    if hasattr(signal, "SIGTERM"):
+        signal.signal(signal.SIGTERM, _stop)
+    if hasattr(signal, "SIGBREAK"):
+        signal.signal(signal.SIGBREAK, _stop)
     host = "127.0.0.1" if config["http_bind"] in ("0.0.0.0", "::") else config["http_bind"]
     print(
         f"PraxisNotruf läuft. Lageanzeige: http://{host}:{runtime.http_port}/  Health: /health",
@@ -86,7 +91,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
 
 def cmd_init_config(args: argparse.Namespace) -> int:
-    path = Path(args.config or DEFAULT_CONFIG_PATH)
+    path = Path(args.config or default_config_path())
     if path.exists() and not args.force:
         print(f"Konfiguration existiert bereits: {path}", file=sys.stderr)
         return 1
@@ -135,7 +140,7 @@ def cmd_pair(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="PraxisNotruf Pi-Alarmdienst")
+    parser = argparse.ArgumentParser(description="PraxisNotruf Alarmdienst")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     serve = sub.add_parser("serve", help="Alarmdienst starten")
@@ -162,14 +167,14 @@ def build_parser() -> argparse.ArgumentParser:
     pair.set_defaults(func=cmd_pair)
 
     backup = sub.add_parser("backup", help="Zustand und Sollbestand sichern")
-    backup.add_argument("--config", default=str(DEFAULT_CONFIG_PATH))
-    backup.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    backup.add_argument("--config", default=str(default_config_path()))
+    backup.add_argument("--data-dir", default=str(default_data_dir()))
     backup.add_argument("--out", required=True)
     backup.set_defaults(func=cmd_backup)
 
     restore = sub.add_parser("restore", help="Zustand und Sollbestand wiederherstellen")
-    restore.add_argument("--config", default=str(DEFAULT_CONFIG_PATH))
-    restore.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    restore.add_argument("--config", default=str(default_config_path()))
+    restore.add_argument("--data-dir", default=str(default_data_dir()))
     restore.add_argument("--from-dir", required=True)
     restore.set_defaults(func=cmd_restore)
     return parser

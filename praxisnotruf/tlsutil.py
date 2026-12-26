@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import ssl
-import subprocess
 from pathlib import Path
 
+from praxisnotruf.certs import generate_self_signed
 from praxisnotruf.store import restrict_file
 
 
@@ -21,16 +21,7 @@ def ensure_server_cert(data_dir: Path, cert_path: str = "", key_path: str = "") 
     if not cert.exists() or not key.exists():
         if cert_path or key_path:
             raise FileNotFoundError("TLS-Zertifikat oder Schlüssel fehlt")
-        subprocess.run(
-            [
-                "openssl", "req", "-x509", "-newkey", "rsa:2048", "-sha256", "-days", "825",
-                "-nodes", "-subj", "/CN=praxisnotruf.local",
-                "-keyout", str(key), "-out", str(cert),
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        generate_self_signed(cert, key)
     restrict_file(key)
     restrict_file(cert, mode=0o644)
     der = ssl.PEM_cert_to_DER_cert(cert.read_text(encoding="utf-8"))

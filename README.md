@@ -4,14 +4,13 @@ Entwicklungsstand. Kein geprüftes medizinisches Alarmgerät und kein alleiniger
 
 Diese Stufe umfasst Protokoll 2, den Raspberry-Pi-Dienst, den Sollbestand, den Präsenzwächter, die Zustellrückmeldung, den Windows-Client, die taktische Lageanzeige im LAN und die Härtung für das Praxisnetz: TLS mit hinterlegter Server-Identität, Token-Hashes, Dateirechte 600, Sicherung und Wiederherstellung, optional mDNS. GPIO ist nicht enthalten.
 
-Das Protokoll steht in [docs/protocol-2.md](docs/protocol-2.md).
+Die kurze Installationsanleitung für Pi und Windows steht in [INSTALLATION.md](INSTALLATION.md). Das Protokoll steht in [docs/protocol-2.md](docs/protocol-2.md).
 
 ## Voraussetzungen
 
-- Python 3.12, nur Standardbibliothek; für das Serverzertifikat `openssl`
-- Für den Client: Windows 10/11 mit Tkinter, oder Linux mit `python3-tk`
-- Zustand des Dienstes unter `/var/lib/praxisnotruf`
-- Konfiguration unter `/etc/praxisnotruf/config.json`
+- Python 3.12, nur Standardbibliothek. Fehlt `openssl`, erzeugt der Dienst das Zertifikat selbst.
+- Server: Raspberry Pi oder Windows. Pi-Daten unter `/var/lib/praxisnotruf`, Windows-Daten unter `C:\ProgramData\PraxisNotruf\Server`
+- Client: Windows 10/11 mit Tkinter, oder Raspberry Pi / Linux mit `python3-tk` und einem Abspielprogramm wie `aplay`
 
 ## Dienst lokal starten
 

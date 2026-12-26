@@ -60,10 +60,25 @@ def ensure_tones(folder: Path) -> dict[str, Path]:
     return paths
 
 
+def _linux_player() -> list[str] | None:
+    import shutil
+
+    for command in (
+        ["aplay", "-q"],
+        ["paplay"],
+        ["pw-play"],
+        ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet"],
+    ):
+        if shutil.which(command[0]):
+            return command
+    return None
+
+
 class TonePlayer:
     def __init__(self, folder: Path):
         self.paths = ensure_tones(folder)
         self._winsound = None
+        self._procs: list = []
         try:
             import winsound  # type: ignore
 
@@ -84,12 +99,16 @@ class TonePlayer:
                 return
             except RuntimeError:
                 pass
+        player = _linux_player()
+        if player is None:
+            return
         try:
             import subprocess
-            import sys
 
-            if sys.platform.startswith("linux"):
-                subprocess.Popen(["aplay", "-q", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self._procs = [proc for proc in self._procs if proc.poll() is None]
+            self._procs.append(
+                subprocess.Popen(player + [str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            )
         except OSError:
             pass
 
@@ -99,6 +118,17 @@ class TonePlayer:
                 self._winsound.PlaySound(None, self._winsound.SND_PURGE)
             except RuntimeError:
                 pass
+        for proc in self._procs:
+            try:
+                proc.terminate()
+            except OSError:
+                pass
+        self._procs = []
 
     def audio_ready(self) -> bool:
-        return all(path.exists() and path.stat().st_size > 44 for path in self.paths.values())
+        files_ok = all(path.exists() and path.stat().st_size > 44 for path in self.paths.values())
+        if not files_ok:
+            return False
+        if self._winsound is not None:
+            return True
+        return _linux_player() is not None

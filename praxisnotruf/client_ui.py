@@ -12,6 +12,7 @@ from praxisnotruf.audio import TonePlayer
 from praxisnotruf.client_net import ClientNetwork, load_settings, settings_ready
 from praxisnotruf.client_state import ClientMachine
 from praxisnotruf.hotkeys import HotkeyMonitor
+from praxisnotruf.paths import client_home
 from praxisnotruf.store import restrict_file, save_json
 
 BG = "#0B0F0C"
@@ -32,10 +33,7 @@ COLORS = {
 
 
 def client_directory() -> Path:
-    base = Path(os.environ.get("LOCALAPPDATA", Path.home() / ".local" / "share"))
-    path = base / "PraxisNotruf" / "Client"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    return client_home()
 
 
 class ClientApp:

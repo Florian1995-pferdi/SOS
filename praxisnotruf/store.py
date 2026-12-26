@@ -26,8 +26,28 @@ def parse_utc(value: str | None) -> datetime | None:
 
 
 def restrict_file(path: Path, mode: int = 0o600) -> None:
+    path = Path(path)
     try:
         os.chmod(path, mode)
+    except OSError:
+        pass
+    if os.name == "nt":
+        _restrict_windows(path)
+
+
+def _restrict_windows(path: Path) -> None:
+    user = os.environ.get("USERNAME") or os.environ.get("USER")
+    if not user:
+        return
+    try:
+        import subprocess
+
+        subprocess.run(
+            ["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:F"],
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
     except OSError:
         pass
 

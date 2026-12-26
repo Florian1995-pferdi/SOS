@@ -10,7 +10,7 @@ Group=praxisnotruf
 WorkingDirectory=/opt/praxisnotruf
 Environment=PYTHONPATH=/opt/praxisnotruf
 ExecStart=/usr/bin/python3 -m praxisnotruf serve --config /etc/praxisnotruf/config.json --data-dir /var/lib/praxisnotruf
-Restart=on-failure
+Restart=always
 RestartSec=2
 NoNewPrivileges=true
 UMask=0077
