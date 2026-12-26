@@ -7,7 +7,8 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
-from urllib.request import Request, urlopen
+from http.cookiejar import CookieJar
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 from praxisnotruf.config import load_config, write_example_config
 from praxisnotruf.protocol import Wire
@@ -35,6 +36,7 @@ def make_config(folder: Path, **overrides) -> Path:
         "hello_timeout": 2,
         "pairing_ttl": 30,
         "require_audio_ready": True,
+        "display_password": "test-pass",
         "roster": ROSTER,
     })
     data.update(overrides)
@@ -111,11 +113,25 @@ class ServiceFixture:
         self.config = load_config(self.config_path)
         self.peers: list[Peer] = []
         self.runtime: Runtime | None = None
+        self.opener = None
         self.start()
 
     def start(self):
         self.runtime = Runtime(self.data_dir, self.config)
         self.runtime.start()
+        self.login()
+
+    def login(self):
+        jar = CookieJar()
+        self.opener = build_opener(HTTPCookieProcessor(jar))
+        payload = json.dumps({"password": self.config["display_password"]}).encode("utf-8")
+        request = Request(
+            f"http://127.0.0.1:{self.http_port}/login",
+            data=payload,
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        self.opener.open(request, timeout=3).read()
 
     def stop(self):
         for peer in self.peers:
@@ -152,7 +168,7 @@ class ServiceFixture:
             method="POST",
             headers={"Content-Type": "application/json"},
         )
-        with urlopen(request, timeout=3) as response:
+        with self.opener.open(request, timeout=3) as response:
             body = json.loads(response.read().decode("utf-8"))
         return body["pairing_code"]
 

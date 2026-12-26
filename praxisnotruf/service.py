@@ -214,6 +214,18 @@ class AlarmService:
         roster = self._roster_snapshot_locked()
         required = [row for row in roster if row["required"]]
         present = sum(1 for row in required if row["presence"] == "PRESENT")
+        present_rows = [row for row in roster if row["presence"] in ("PRESENT", "STALE") and row["client_id"]]
+        active = []
+        for alarm in self.data["active"].values():
+            item = copy.deepcopy(alarm)
+            delivered = set(item.get("delivered_by") or [])
+            seen_rooms = [row["room"] for row in present_rows if row["client_id"] in delivered]
+            missing_rooms = [row["room"] for row in present_rows if row["client_id"] not in delivered]
+            item["seen_count"] = len(seen_rooms)
+            item["present_count"] = len(present_rows)
+            item["seen_rooms"] = seen_rooms
+            item["missing_delivery"] = missing_rooms
+            active.append(item)
         return {
             "type": "state",
             "protocol": PROTOCOL,
@@ -223,8 +235,50 @@ class AlarmService:
             "roster": roster,
             "required_present": present,
             "required_total": len(required),
-            "active": copy.deepcopy(list(self.data["active"].values())),
+            "active": active,
         }
+
+    def display_state(self) -> dict[str, Any]:
+        with self.lock:
+            snap = self._snapshot_locked()
+            snap["history"] = copy.deepcopy(self.data["history"][:20])
+            snap["events"] = copy.deepcopy(self.data["events"][:30])
+            return snap
+
+    def public_roster(self) -> list[dict[str, Any]]:
+        with self.lock:
+            rows = []
+            for entry in self.config["roster"]:
+                rows.append({
+                    "room": entry["room"],
+                    "role": entry["role"],
+                    "required": entry["required"],
+                    "paired": self._client_for_room(entry["room"]) is not None,
+                })
+            return rows
+
+    def unpair(self, room: str) -> None:
+        room = normalize_room(room)
+        with self.lock:
+            found = self._client_for_room(room)
+            if found is None:
+                raise ServiceError("Raum ist nicht gekoppelt")
+            cid, item = found
+            session = self.sessions.get(cid)
+            if session is not None:
+                self._drop_session_locked(session, reason="unpair")
+            candidate = copy.deepcopy(self.data)
+            candidate["clients"].pop(cid, None)
+            self._append_event(candidate, "unpair", f"{item['room']} gelöst")
+            self._commit(candidate)
+            self._recompute_locked(persist_events=True)
+            self.data["revision"] += 1
+            try:
+                self._commit(copy.deepcopy(self.data))
+            except StorageError:
+                pass
+            self.publish()
+            LOG.info("Gelöst: %s", item["room"])
 
     def health(self) -> dict[str, Any]:
         with self.lock:

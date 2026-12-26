@@ -1,6 +1,6 @@
 # PraxisNotruf Protokoll 2
 
-Stand: erste Ausbaustufe, 26.12.2026  
+Stand: zweite Ausbaustufe, 26.12.2026  
 Status: festgeschrieben für Server und spätere Clients. Protokoll 1 aus Fassung 2.0 ist nicht kompatibel. Server und alle Clients werden gemeinsam umgestellt.
 
 Transport in dieser Stufe: UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 KiB, TCP-Port 5000, unverschlüsselt im abgeschotteten Testnetz. TLS folgt in der Härtung.
@@ -16,7 +16,7 @@ Transport in dieser Stufe: UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 K
 | `alarm` | `request_id` (UUID, zugleich Alarm-ID) | Notruf auslösen |
 | `confirm` | `request_id`, `alarm_id` | Bestätigen; Alarm bleibt aktiv |
 | `ack` | `request_id`, `alarm_id`, optional `takeover` | Quittieren |
-| `delivered` | `alarm_id` | Übernahme eines Alarms; Quote folgt in einer späteren Stufe |
+| `delivered` | `alarm_id` | Client hat den neuen Alarm angezeigt und den Ton gestartet |
 
 ### Server → Client
 
@@ -35,7 +35,9 @@ Transport in dieser Stufe: UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 K
 - `server_time`: UTC
 - `roster[]`: Raum, Rolle, Pflicht, `client_id`, Präsenz, `last_seen`, `ui_ready`, `audio_ready`
 - `required_present` / `required_total`
-- `active[]`: ID, Ursprung, Raum, erzeugt, Bestätigungsliste, `delivered_by`
+- `active[]`: ID, Ursprung, Raum, erzeugt, Bestätigungsliste, `delivered_by`, `seen_count`, `present_count`, `seen_rooms`, `missing_delivery`
+
+Zustellquote: `gesehen seen_count/present_count` zählt verbundene Arbeitsplätze mit Präsenz `PRESENT` oder `STALE`. Ein Client sendet `delivered`, nachdem die Alarmlage sichtbar ist und der eigene Alarmton gestartet wurde.
 
 ## Sollbestand und Registrierung
 

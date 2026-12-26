@@ -10,9 +10,9 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from praxisnotruf.display import DisplayAuth, DisplayHandler, resolve_display_password
 from praxisnotruf.protocol import Wire
 from praxisnotruf.service import AlarmService, ServiceError
-from praxisnotruf.status import StatusHandler
 
 LOG = logging.getLogger("praxisnotruf")
 
@@ -64,9 +64,15 @@ class Runtime:
     def __init__(self, data_dir: Path, config: dict[str, Any]):
         self.config = config
         self.service = AlarmService(data_dir, config)
+        self.display_password = resolve_display_password(config, Path(data_dir))
+        self.auth = DisplayAuth(self.display_password)
         self.tcp = AlarmTCPServer((config["bind"], config["tcp_port"]), ClientHandler)
         self.tcp.service = self.service
-        handler = type("BoundStatusHandler", (StatusHandler,), {"service": self.service})
+        handler = type(
+            "BoundDisplayHandler",
+            (DisplayHandler,),
+            {"service": self.service, "auth": self.auth},
+        )
         self.http = ThreadingHTTPServer((config["http_bind"], config["http_port"]), handler)
         self._stop = threading.Event()
         self._threads: list[threading.Thread] = []

@@ -111,10 +111,19 @@ class RegistrationTests(unittest.TestCase):
     def test_status_page_escapes_and_hides_secrets(self):
         self.fx.pair("Empfang")
         with urlopen(f"http://127.0.0.1:{self.fx.http_port}/", timeout=3) as response:
+            denied = response.read().decode("utf-8")
+        self.assertIn("Anmeldung", denied)
+        self.assertNotIn("ARBEITSPLÄTZE", denied)
+        with self.fx.opener.open(f"http://127.0.0.1:{self.fx.http_port}/", timeout=3) as response:
             page = response.read().decode("utf-8")
-        self.assertIn("Sollbestand", page)
+        self.assertIn("PRAXISNOTRUF", page)
+        self.assertIn("ARBEITSPLÄTZE", page)
         self.assertNotIn("token", page.lower())
         self.assertNotIn("pairing_code", page)
+        self.assertNotIn("CODE ERZEUGEN", page)
+        with self.fx.opener.open(f"http://127.0.0.1:{self.fx.http_port}/manage", timeout=3) as response:
+            manage = response.read().decode("utf-8")
+        self.assertIn("CODE ERZEUGEN", manage)
         with urlopen(f"http://127.0.0.1:{self.fx.http_port}/health", timeout=3) as response:
             health = json.loads(response.read().decode("utf-8"))
         self.assertIn(health["system_state"], ("BEREIT", "GESTÖRT", "ALARM"))

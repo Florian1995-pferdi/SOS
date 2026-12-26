@@ -26,8 +26,9 @@ DEFAULT_DATA_DIR = Path("/var/lib/praxisnotruf")
 EXAMPLE_CONFIG: dict[str, Any] = {
     "bind": "0.0.0.0",
     "tcp_port": TCP_PORT,
-    "http_bind": "127.0.0.1",
+    "http_bind": "0.0.0.0",
     "http_port": HTTP_PORT,
+    "display_password": "",
     "heartbeat_interval": HEARTBEAT_INTERVAL,
     "stale_after": STALE_AFTER,
     "missing_after": MISSING_AFTER,
@@ -125,6 +126,10 @@ def load_config(path: Path | None = None, overrides: dict[str, Any] | None = Non
     data["watch_interval"] = _as_float(data, "watch_interval", WATCH_INTERVAL)
     data["pairing_ttl"] = int(_as_float(data, "pairing_ttl", PAIRING_TTL))
     data["require_audio_ready"] = bool(data.get("require_audio_ready", True))
+    password = data.get("display_password") or ""
+    if not isinstance(password, str):
+        raise ConfigError("display_password muss Text sein")
+    data["display_password"] = password
     if data["stale_after"] >= data["missing_after"]:
         raise ConfigError("stale_after muss kleiner als missing_after sein")
     return data

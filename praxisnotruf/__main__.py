@@ -8,6 +8,7 @@ import signal
 import sys
 import urllib.error
 import urllib.request
+from http.cookiejar import CookieJar
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -66,10 +67,13 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
+    host = "127.0.0.1" if config["http_bind"] in ("0.0.0.0", "::") else config["http_bind"]
     print(
-        f"PraxisNotruf läuft. Status: http://{config['http_bind']}:{runtime.http_port}/  Health: /health",
+        f"PraxisNotruf läuft. Lageanzeige: http://{host}:{runtime.http_port}/  Health: /health",
         flush=True,
     )
+    if not (config.get("display_password") or "").strip():
+        print(f"Anzeigepasswort liegt in {data_dir / 'display_password.txt'}", flush=True)
     try:
         while not runtime._stop.wait(1):
             pass
@@ -89,11 +93,31 @@ def cmd_init_config(args: argparse.Namespace) -> int:
 
 
 def cmd_pair(args: argparse.Namespace) -> int:
-    url = f"http://{args.http_bind}:{args.http_port}/pair"
-    payload = json.dumps({"room": args.room}).encode("utf-8")
-    request = urllib.request.Request(url, data=payload, method="POST", headers={"Content-Type": "application/json"})
+    password = args.password
+    if not password and args.data_dir:
+        note = Path(args.data_dir) / "display_password.txt"
+        if note.exists():
+            password = note.read_text(encoding="utf-8").strip()
+    if not password:
+        print("Anzeigepasswort fehlt. --password oder --data-dir angeben.", file=sys.stderr)
+        return 1
+    jar = CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    login = urllib.request.Request(
+        f"http://{args.http_bind}:{args.http_port}/login",
+        data=json.dumps({"password": password}).encode("utf-8"),
+        method="POST",
+        headers={"Content-Type": "application/json"},
+    )
     try:
-        with urllib.request.urlopen(request, timeout=5) as response:
+        opener.open(login, timeout=5).read()
+        request = urllib.request.Request(
+            f"http://{args.http_bind}:{args.http_port}/pair",
+            data=json.dumps({"room": args.room}).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        with opener.open(request, timeout=5) as response:
             body = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         print(exc.read().decode("utf-8"), file=sys.stderr)
@@ -130,6 +154,8 @@ def build_parser() -> argparse.ArgumentParser:
     pair.add_argument("--room", required=True)
     pair.add_argument("--http-bind", default="127.0.0.1")
     pair.add_argument("--http-port", type=int, default=8080)
+    pair.add_argument("--password")
+    pair.add_argument("--data-dir")
     pair.set_defaults(func=cmd_pair)
     return parser
 
