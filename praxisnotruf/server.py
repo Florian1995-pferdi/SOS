@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from praxisnotruf.display import DisplayAuth, DisplayHandler, resolve_display_password
+from praxisnotruf.mdns import MdnsAnnouncer
 from praxisnotruf.protocol import Wire
 from praxisnotruf.service import AlarmService, ServiceError
+from praxisnotruf.tlsutil import ensure_server_cert, server_context
 
 LOG = logging.getLogger("praxisnotruf")
 
@@ -20,6 +22,13 @@ LOG = logging.getLogger("praxisnotruf")
 class ClientHandler(socketserver.BaseRequestHandler):
     def handle(self) -> None:
         service: AlarmService = self.server.service  # type: ignore[attr-defined]
+        context = getattr(self.server, "ssl_context", None)
+        if context is not None:
+            try:
+                self.request.settimeout(5)
+                self.request = context.wrap_socket(self.request, server_side=True)
+            except OSError:
+                return
         wire = Wire(self.request)
         self.request.settimeout(0.25)
         session = None
@@ -53,21 +62,38 @@ class ClientHandler(socketserver.BaseRequestHandler):
         finally:
             if session is not None:
                 service.disconnect(session)
+            try:
+                self.request.close()
+            except OSError:
+                pass
 
 
 class AlarmTCPServer(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
-
 class Runtime:
     def __init__(self, data_dir: Path, config: dict[str, Any]):
         self.config = config
+        try:
+            Path(data_dir).mkdir(parents=True, exist_ok=True)
+            Path(data_dir).chmod(0o750)
+        except OSError:
+            pass
         self.service = AlarmService(data_dir, config)
         self.display_password = resolve_display_password(config, Path(data_dir))
         self.auth = DisplayAuth(self.display_password)
         self.tcp = AlarmTCPServer((config["bind"], config["tcp_port"]), ClientHandler)
         self.tcp.service = self.service
+        self.fingerprint = ""
+        if config.get("tls_enabled"):
+            cert, key, fingerprint = ensure_server_cert(
+                Path(data_dir), config.get("tls_cert") or "", config.get("tls_key") or ""
+            )
+            self.fingerprint = fingerprint
+            self.service.server_fingerprint = fingerprint
+            self.tcp.ssl_context = server_context(cert, key)
+        self.mdns = MdnsAnnouncer() if config.get("mdns_enabled") else None
         handler = type(
             "BoundDisplayHandler",
             (DisplayHandler,),
@@ -95,6 +121,8 @@ class Runtime:
             thread.start()
         self._watch = threading.Thread(target=self._watch_loop, name="presence-watch", daemon=True)
         self._watch.start()
+        if self.mdns is not None:
+            self.mdns.start()
         LOG.info("Dienst gestartet: TCP %s, Status %s:%s", self.tcp_port, self.config["http_bind"], self.http_port)
 
     def _watch_loop(self) -> None:
@@ -111,6 +139,8 @@ class Runtime:
         self.tcp.shutdown()
         self.http.server_close()
         self.tcp.server_close()
+        if self.mdns is not None:
+            self.mdns.close()
         if self._watch is not None:
             self._watch.join(timeout=2)
         LOG.info("Dienst gestoppt")

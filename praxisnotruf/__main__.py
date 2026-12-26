@@ -12,6 +12,7 @@ from http.cookiejar import CookieJar
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
+from praxisnotruf.backup import backup_state, restore_state
 from praxisnotruf.config import (
     DEFAULT_CONFIG_PATH,
     DEFAULT_DATA_DIR,
@@ -72,6 +73,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
         f"PraxisNotruf läuft. Lageanzeige: http://{host}:{runtime.http_port}/  Health: /health",
         flush=True,
     )
+    if runtime.fingerprint:
+        print(f"TLS aktiv. Fingerabdruck: {runtime.fingerprint}", flush=True)
     if not (config.get("display_password") or "").strip():
         print(f"Anzeigepasswort liegt in {data_dir / 'display_password.txt'}", flush=True)
     try:
@@ -157,7 +160,32 @@ def build_parser() -> argparse.ArgumentParser:
     pair.add_argument("--password")
     pair.add_argument("--data-dir")
     pair.set_defaults(func=cmd_pair)
+
+    backup = sub.add_parser("backup", help="Zustand und Sollbestand sichern")
+    backup.add_argument("--config", default=str(DEFAULT_CONFIG_PATH))
+    backup.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    backup.add_argument("--out", required=True)
+    backup.set_defaults(func=cmd_backup)
+
+    restore = sub.add_parser("restore", help="Zustand und Sollbestand wiederherstellen")
+    restore.add_argument("--config", default=str(DEFAULT_CONFIG_PATH))
+    restore.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    restore.add_argument("--from-dir", required=True)
+    restore.set_defaults(func=cmd_restore)
     return parser
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    folder = backup_state(Path(args.data_dir), Path(args.config), Path(args.out))
+    print(f"Sicherung geschrieben: {folder}")
+    print("Sicherung nicht offen im Netz ablegen.")
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    restore_state(Path(args.data_dir), Path(args.config), Path(args.from_dir))
+    print("Wiederherstellung abgeschlossen. Dienst neu starten.")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:

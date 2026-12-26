@@ -3,7 +3,7 @@
 Stand: zweite Ausbaustufe, 26.12.2026  
 Status: festgeschrieben für Server und spätere Clients. Protokoll 1 aus Fassung 2.0 ist nicht kompatibel. Server und alle Clients werden gemeinsam umgestellt.
 
-Transport in dieser Stufe: UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 KiB, TCP-Port 5000, unverschlüsselt im abgeschotteten Testnetz. TLS folgt in der Härtung.
+Transport: UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 KiB, TCP-Port 5000. Im Praxisnetz mit TLS 1.2 oder neuer. Der Client prüft die beim Koppeln gespeicherte Server-Identität (SHA-256 des Zertifikats). Unverschlüsselter Betrieb nur im abgeschotteten Testnetz.
 
 ## Nachrichten
 
@@ -22,7 +22,7 @@ Transport in dieser Stufe: UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 K
 
 | Typ | Inhalt |
 | --- | --- |
-| `welcome` | zugewiesener Raum, Rolle, Pflicht, Serverzeit, Revision; bei Erstkopplung zusätzlich `client_id` und `token` |
+| `welcome` | zugewiesener Raum, Rolle, Pflicht, Serverzeit, Revision, `server_fingerprint`; bei Erstkopplung zusätzlich `client_id` und `token` |
 | `error` | Ablehnung der Anmeldung |
 | `heartbeat_ack` | Serverzeit |
 | `state` | vollständiger Schnappschuss mit Revision |

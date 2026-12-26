@@ -18,7 +18,7 @@ from praxisnotruf.protocol import (
     WATCH_INTERVAL,
     ROLES,
 )
-from praxisnotruf.store import load_json
+from praxisnotruf.store import load_json, restrict_file
 
 DEFAULT_CONFIG_PATH = Path("/etc/praxisnotruf/config.json")
 DEFAULT_DATA_DIR = Path("/var/lib/praxisnotruf")
@@ -29,6 +29,10 @@ EXAMPLE_CONFIG: dict[str, Any] = {
     "http_bind": "0.0.0.0",
     "http_port": HTTP_PORT,
     "display_password": "",
+    "tls_enabled": True,
+    "tls_cert": "",
+    "tls_key": "",
+    "mdns_enabled": True,
     "heartbeat_interval": HEARTBEAT_INTERVAL,
     "stale_after": STALE_AFTER,
     "missing_after": MISSING_AFTER,
@@ -130,6 +134,10 @@ def load_config(path: Path | None = None, overrides: dict[str, Any] | None = Non
     if not isinstance(password, str):
         raise ConfigError("display_password muss Text sein")
     data["display_password"] = password
+    data["tls_enabled"] = bool(data.get("tls_enabled", True))
+    data["tls_cert"] = str(data.get("tls_cert") or "")
+    data["tls_key"] = str(data.get("tls_key") or "")
+    data["mdns_enabled"] = bool(data.get("mdns_enabled", True))
     if data["stale_after"] >= data["missing_after"]:
         raise ConfigError("stale_after muss kleiner als missing_after sein")
     return data
@@ -139,3 +147,4 @@ def write_example_config(path: Path) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(EXAMPLE_CONFIG, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    restrict_file(path)

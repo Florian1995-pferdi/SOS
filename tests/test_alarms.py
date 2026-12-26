@@ -2,6 +2,7 @@ import json
 import time
 import unittest
 
+from praxisnotruf.config import load_config
 from praxisnotruf.server import Runtime
 from praxisnotruf.service import StorageError
 from tests.helpers import ServiceFixture
@@ -33,6 +34,9 @@ class AlarmTests(unittest.TestCase):
         self.assertTrue(self.empfang.result(cid)["ok"])
         self.raum.state(lambda m: m["active"] and m["active"][0]["confirmations"])
         self.assertEqual(len(self.fx.service.snapshot()["active"]), 1)
+        again = self.empfang.request("confirm", aid)
+        self.assertTrue(self.empfang.result(again)["ok"])
+        self.assertEqual(len(self.fx.service.snapshot()["active"][0]["confirmations"]), 1)
         self.raum.heartbeat()
         self.empfang.heartbeat()
         bad = self.empfang.request("ack", aid)
@@ -100,6 +104,28 @@ class AlarmTests(unittest.TestCase):
         (self.fx.data_dir / "state.json").write_text("{kaputt", encoding="utf-8")
         with self.assertRaises(StorageError):
             Runtime(self.fx.data_dir, self.fx.config)
+
+    def test_roles_follow_roster_after_restart(self):
+        self.fx.stop()
+        data = json.loads(self.fx.config_path.read_text(encoding="utf-8"))
+        for item in data["roster"]:
+            if item["room"] == "Empfang":
+                item["role"] = "arbeitsplatz"
+            if item["room"] == "Behandlung 1":
+                item["role"] = "empfang"
+        self.fx.config_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.fx.config = load_config(self.fx.config_path)
+        self.fx.start()
+        empfang = self.fx.relogin(self.empfang)
+        raum = self.fx.relogin(self.raum)
+        self.assertEqual(self.fx.service.data["clients"][raum.client_id]["role"], "empfang")
+        self.assertEqual(self.fx.service.data["clients"][empfang.client_id]["role"], "arbeitsplatz")
+        aid = raum.request("alarm")
+        self.assertTrue(raum.result(aid)["ok"])
+        denied = empfang.request("ack", aid)
+        self.assertFalse(empfang.result(denied)["ok"])
+        ack = raum.request("ack", aid)
+        self.assertTrue(raum.result(ack)["ok"])
 
     def test_multiple_alarms_independent(self):
         a = self.raum.request("alarm")

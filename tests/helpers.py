@@ -37,6 +37,8 @@ def make_config(folder: Path, **overrides) -> Path:
         "pairing_ttl": 30,
         "require_audio_ready": True,
         "display_password": "test-pass",
+        "tls_enabled": False,
+        "mdns_enabled": False,
         "roster": ROSTER,
     })
     data.update(overrides)

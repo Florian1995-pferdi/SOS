@@ -99,7 +99,7 @@ class ClientStateTests(unittest.TestCase):
             events = queue.Queue()
             machine = ClientMachine()
             cfg = default_settings()
-            cfg.update(server_host="127.0.0.1", server_port=fx.port, http_port=fx.http_port, room="Behandlung 1", pairing_code=code)
+            cfg.update(server_host="127.0.0.1", server_port=fx.port, http_port=fx.http_port, room="Behandlung 1", pairing_code=code, tls=False)
             worker = ClientNetwork(cfg, events, machine)
             worker.start()
             deadline = time.monotonic() + 5

@@ -16,7 +16,7 @@ from typing import Any
 from praxisnotruf import PROTOCOL, __version__
 from praxisnotruf.config import normalize_room, room_key
 from praxisnotruf.protocol import MAX_ALARMS, MAX_EVENTS, MAX_HISTORY, MAX_PROCESSED, QUEUE_LIMIT
-from praxisnotruf.store import load_json, save_json, utcnow
+from praxisnotruf.store import load_json, restrict_file, save_json, utcnow
 
 LOG = logging.getLogger("praxisnotruf")
 
@@ -79,6 +79,7 @@ class AlarmService:
         self.storage_error = ""
         self._presence: dict[str, str] = {}
         self._system_state = "GESTÖRT"
+        self.server_fingerprint = ""
         self.data = self._load_or_create()
         self._recompute_locked(persist_events=False)
         self._system_state = self._compute_system_state_locked()
@@ -99,6 +100,7 @@ class AlarmService:
             state = self._empty_state()
             save_json(self.path, state)
             return state
+        restrict_file(self.path)
         try:
             data = load_json(self.path)
         except (OSError, ValueError) as exc:
@@ -107,10 +109,28 @@ class AlarmService:
             raise StorageError("Ungültige Zustandsdatei; Wiederherstellung aus Sicherung nötig")
         if not isinstance(data["clients"], dict) or not isinstance(data["active"], dict):
             raise StorageError("Ungültige Zustandsdatei; Wiederherstellung aus Sicherung nötig")
+        changed = False
+        roster = self._roster_by_key()
+        for item in data["clients"].values():
+            entry = roster.get(room_key(item.get("room", "")))
+            if entry is None:
+                continue
+            if item.get("role") != entry["role"] or item.get("required") != entry["required"]:
+                item["role"] = entry["role"]
+                item["required"] = entry["required"]
+                changed = True
+        if changed:
+            save_json(self.path, data)
         return data
 
     def _roster_by_key(self) -> dict[str, dict[str, Any]]:
         return {room_key(item["room"]): item for item in self.config["roster"]}
+
+    def _client_role(self, client: dict[str, Any]) -> str:
+        entry = self._roster_by_key().get(room_key(client.get("room", "")))
+        if entry is not None:
+            return str(entry["role"])
+        return str(client.get("role") or "arbeitsplatz")
 
     def _client_for_room(self, room: str) -> tuple[str, dict[str, Any]] | None:
         key = room_key(room)
@@ -454,6 +474,7 @@ class AlarmService:
             "required": entry["required"],
             "server_time": utcnow(),
             "revision": self.data["revision"],
+            "server_fingerprint": self.server_fingerprint,
         })
         self._recompute_locked(persist_events=True)
         self.data["revision"] += 1
@@ -487,10 +508,11 @@ class AlarmService:
             "version": __version__,
             "client_id": cid,
             "room": known["room"],
-            "role": known["role"],
+            "role": self._client_role(known),
             "required": known["required"],
             "server_time": utcnow(),
             "revision": self.data["revision"],
+            "server_fingerprint": self.server_fingerprint,
         })
         self._recompute_locked(persist_events=True)
         self.data["revision"] += 1
@@ -612,7 +634,7 @@ class AlarmService:
                 return
             client = self.data["clients"][session.client_id]
             room = client["room"]
-            role = client["role"]
+            role = self._client_role(client)
             candidate = copy.deepcopy(self.data)
             active = candidate["active"]
             alarm_id = msg.get("alarm_id")
@@ -639,8 +661,17 @@ class AlarmService:
                 if alarm is None:
                     message = "Alarm nicht mehr aktiv"
                 elif kind == "confirm":
-                    alarm.setdefault("confirmations", []).append({"room": room, "role": role, "at": utcnow()})
-                    ok, message, changed = True, "Bestätigung gespeichert; Alarm bleibt aktiv", True
+                    confirmations = alarm.setdefault("confirmations", [])
+                    if any(item.get("client_id") == session.client_id for item in confirmations):
+                        ok, message, changed = True, "Bestätigung bereits gespeichert; Alarm bleibt aktiv", False
+                    else:
+                        confirmations.append({
+                            "client_id": session.client_id,
+                            "room": room,
+                            "role": role,
+                            "at": utcnow(),
+                        })
+                        ok, message, changed = True, "Bestätigung gespeichert; Alarm bleibt aktiv", True
                 else:
                     origin_ok = alarm["source_id"] == session.client_id
                     origin_presence = self._origin_presence(alarm["source_id"])
@@ -663,6 +694,7 @@ class AlarmService:
             if changed:
                 self._remember(candidate, req, {"ok": ok, "message": message, "kind": kind})
                 self._append_event(candidate, kind, f"{room}: {req}")
+                candidate["revision"] = int(self.data["revision"]) + 1
                 try:
                     self._commit(candidate)
                 except StorageError:
@@ -671,12 +703,6 @@ class AlarmService:
                     self.publish()
                     return
                 self._recompute_locked(persist_events=True)
-                self.data["revision"] += 1
-                try:
-                    self._commit(copy.deepcopy(self.data))
-                except StorageError:
-                    self._result(session, req, False, "Speicherfehler; Ersatzalarmweg nutzen")
-                    return
                 self.publish()
                 LOG.info("%s: %s", kind, room)
             elif ok:

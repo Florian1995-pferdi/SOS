@@ -13,7 +13,8 @@ from urllib.request import urlopen
 
 from praxisnotruf.client_state import ClientMachine
 from praxisnotruf.protocol import CLIENT_OFFLINE_AFTER, HEARTBEAT_INTERVAL, Wire
-from praxisnotruf.store import load_json_if_exists, save_json
+from praxisnotruf.store import load_json_if_exists, restrict_file, save_json
+from praxisnotruf.tlsutil import cert_fingerprint, client_context
 
 
 def default_settings() -> dict[str, Any]:
@@ -26,6 +27,8 @@ def default_settings() -> dict[str, Any]:
         "client_id": "",
         "token": "",
         "role": "",
+        "tls": True,
+        "server_fingerprint": "",
     }
 
 
@@ -95,6 +98,15 @@ class ClientNetwork(threading.Thread):
             sock = None
             try:
                 sock = socket.create_connection((cfg["server_host"], int(cfg.get("server_port") or 5000)), timeout=3)
+                fingerprint = ""
+                if cfg.get("tls", True):
+                    sock = client_context().wrap_socket(sock, server_hostname=cfg["server_host"])
+                    fingerprint = cert_fingerprint(sock.getpeercert(binary_form=True) or b"")
+                    pinned = str(cfg.get("server_fingerprint") or "")
+                    if pinned and pinned != fingerprint:
+                        raise OSError("Server-Identität stimmt nicht")
+                    if not pinned and cfg.get("client_id") and cfg.get("token"):
+                        raise OSError("Server-Identität fehlt; neu koppeln")
                 sock.settimeout(0.2)
                 wire = Wire(sock)
                 hello = {"type": "hello", "protocol": 2, "room": cfg["room"]}
@@ -149,7 +161,12 @@ class ClientNetwork(threading.Thread):
                             cfg["room"] = msg["room"]
                             cfg["role"] = msg.get("role") or ""
                             cfg["pairing_code"] = ""
+                            if fingerprint:
+                                cfg["server_fingerprint"] = fingerprint
+                            elif msg.get("server_fingerprint"):
+                                cfg["server_fingerprint"] = msg.get("server_fingerprint")
                             save_json(self.settings_path, cfg)
+                            restrict_file(self.settings_path)
                             with self.lock:
                                 self.cfg = dict(cfg)
                         self.events.put({"type": "welcome", **msg})

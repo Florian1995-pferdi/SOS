@@ -1,7 +1,7 @@
 """Protokoll 2: Nachrichten, Rahmen und verbindliche Konstanten.
 
 Transport bleibt UTF-8, eine JSON-Nachricht pro Zeile, höchstens 64 KiB.
-TLS ist in dieser Ausbaustufe nicht enthalten.
+Im Praxisnetz liegt darunter TLS; der Client prüft die hinterlegte Server-Identität.
 """
 from __future__ import annotations
 
